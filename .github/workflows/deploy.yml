@@ -1,0 +1,8 @@
+name: CI/CD - build push e deploy
+on:
+  push:
+    branches: [ main ]
+ 
+jobs:
+  build-and-push;
+  
