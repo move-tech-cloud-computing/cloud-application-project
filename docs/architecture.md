@@ -63,13 +63,13 @@ graph TB
 
 ## Componentes da Arquitetura
 
-| Componente | Serviço | Função |
-|------------|----------|---------|
+| Componente | Serviço MGC | Função |
+|------------|-------------|--------|
 | API | K3s (2 réplicas) | Processar requisições HTTP |
-| DBaaS PostgreSQL | Banco Gerenciado | Persistir pedidos e itens |
-| Container Registry | Registry MGC | Armazenar imagens Docker |
-| Klipper ServiceLB | Balanceador de Carga | Distribuir tráfego entre pods |
-| GitHub Actions | CI/CD | Automatizar build e deploy |
+| Banco de dados | DBaaS PostgreSQL | Persistir pedidos e itens |
+| Imagens | Container Registry | Armazena versões da aplicação |
+| Tráfego externo | Klipper ServiceLB (IP da VM, porta 80) | Distribui entre as réplicas e fornece acesso externo |
+| CI/CD | GitHub Actions | Automatiza testes, build e deploy |
 
 ---
 
@@ -88,11 +88,11 @@ graph TB
 ## Requisitos Não Funcionais
 
 | Requisito | Como medir | Alvo |
-|------------|------------|-------|
-| Disponibilidade | Erros 5xx e uptime das probes | 99,5% mensal |
-| Latência | P95 das requisições | Menor que 500 ms |
-| Escalabilidade | Teste de carga k6 | 300 req/s sem degradação |
-| Custo | VM + DBaaS + Registry | Conforme orçamento definido nos ADRs |
+|-----------|------------|------|
+| Disponibilidade | Erros 5xx e uptime das probes no Grafana | 99,5% mensal |
+| Latência | `histogram_quantile(0.95, ...)` do `/metrics` | P95 < 500 ms |
+| Escalabilidade | Teste de carga (k6) + `rate(http_requests_total)` | 300 req/s sem degradar |
+| Custo | VM + DBaaS + IP na calculadora MGC | Teto definido em ADR |
 
 ---
 
@@ -103,6 +103,18 @@ A solução segue o estilo arquitetural de **Monólito em Camadas**, composto pe
 A aplicação é empacotada em um único container Docker e implantada em duas réplicas no cluster Kubernetes K3s.
 
 O banco de dados é executado externamente através do serviço DBaaS PostgreSQL da Magalu Cloud.
+
+---
+
+## Trade-offs
+
+| Aspecto | Decisão tomada | Alternativa não escolhida | Motivo da escolha |
+|---------|----------------|---------------------------|-------------------|
+| Deploy | K3s em VM | MKS (Kubernetes Gerenciado) | Custo menor, provisionamento < 2 min, manifests idênticos |
+| Banco | DBaaS gerenciado | PostgreSQL em container | Backup automático, sem administração |
+| CI/CD | GitHub Actions | Deploy manual | Consistência e rastreabilidade |
+| Réplicas | 2 pods | 1 pod | Disponibilidade mínima sem custo excessivo |
+| API | FastAPI (Python) | Node.js, Go, Java | Curva de aprendizado baixa, alta produtividade |
 
 ---
 
@@ -124,3 +136,40 @@ O banco de dados é executado externamente através do serviço DBaaS PostgreSQL
 - Sem HTTPS/TLS configurado.
 - Dependência do DBaaS para persistência dos dados.
 - Balanceamento limitado ao Klipper ServiceLB.
+
+---
+
+## Estado-alvo
+
+- Migrar para um cluster com múltiplos nós para garantir alta disponibilidade.
+
+- Implementar escalonamento automático (HPA).
+
+- Configurar terminação TLS para habilitar tráfego HTTPS.
+
+---
+
+## Pontos de Melhoria (Próximos passos naturais)
+
+| Melhoria | Por quê |
+|----------|---------|
+| HTTPS/TLS | Toda API em produção deve ser acessada por HTTPS |
+| Autoscaler (HPA) | Escala automaticamente conforme a carga |
+| Versionamento de API | /v1/orders permite evoluir sem quebrar clientes |
+| Rate limiting | Evita abuso e protege o banco de sobrecargas |
+| Cache (Redis) | Reduz consultas repetidas ao banco |
+| Migrações de schema (Alembic) | Controle de versão das mudanças no banco |
+| Testes de carga | Valida o comportamento sob alto tráfego |
+| Migrar para MKS | Quando precisar de HA real: basta trocar o kubeconfig - os manifests YAML são idênticos |
+
+---
+
+## Custo estimado na Magalu Cloud
+
+| Recurso | Especificação | Observação |
+|---------|---------------|------------|
+| VM K3s | BV2-2-40 (2 vCPU, 2 GB) | Cobrada por hora de uso |
+| DBaaS PostgreSQL | Instância pequena | Cobrado por hora de uso |
+| Container Registry | Por armazenamento | Baixo para imagens < 500 MB |
+
+*Consulte os preços atualizados em: https://magalu.cloud/precos/*
