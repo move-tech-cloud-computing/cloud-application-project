@@ -1,4 +1,4 @@
-#  move-tech-cloud-application
+# move-tech-cloud-application
 > Parte do curso **Move Tech** — Magalu × Prósper Digital Skills  
 > Formação em Cloud Computing para iniciantes
 
