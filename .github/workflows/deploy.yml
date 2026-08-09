@@ -2,6 +2,8 @@ name: Deploy
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [ main ]
 
 env:
   REGISTRY: container-registry.br-se1.magalu.cloud
