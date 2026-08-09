@@ -46,3 +46,22 @@ graph TD
         GHA["GitHub Actions"] -->|Push Image| Registry
         GHA -->|kubectl apply| VM
     end
+```
+
+## Executando Localmente
+
+### Pré-requisitos
+* Docker e Docker Compose instalados.
+* Python 3.11+ e Poetry (opcional para rodar sem container).
+
+### Rodando com Docker Compose
+```bash
+# Clone o repositório
+git clone [https://github.com/santesther/projeto-final-move-tech-cloud.git](https://github.com/santesther/projeto-final-move-tech-cloud.git)
+cd projeto-final-move-tech-cloud
+
+# Suba a aplicação e o banco local
+docker-compose up -d --build
+
+# Teste o endpoint de saúde
+curl http://localhost:8000/health
