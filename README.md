@@ -1,90 +1,48 @@
 # move-tech-cloud-application-comp-3
-
-Ponto de partida da **Competência 3 — Desenvolvimento e Operação de Aplicações (DevOps)**.
-
-Este repositório é um template. Use-o como base para criar o seu próprio repositório e trabalhar na competência.
-
 > Parte do curso **Move Tech** — Magalu × Prósper Digital Skills  
 > Formação em Cloud Computing para iniciantes
 
 ---
 
-## O que tem aqui
+# E-Commerce Cloud Application — Magalu Cloud (MGC)
 
-Uma API simples de micro e-commerce com pedidos e itens, construída em Python com FastAPI.
+[![Deploy Pipeline](https://github.com/santesther/projeto-final-move-tech-cloud/actions/workflows/deploy.yml/badge.svg)](https://github.com/santesther/projeto-final-move-tech-cloud/actions)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
+[![Kubernetes](https://img.shields.io/badge/kubernetes-k3s-informational.svg)](https://k3s.io/)
+[![Cloud Provider](https://img.shields.io/badge/cloud-Magalu_Cloud-0086ff.svg)](https://magalu.cloud/)
 
-A aplicação armazena os dados em memória. Ainda não tem deploy na nuvem — isso é exatamente o que você vai fazer nesta competência.
-
-### Endpoints disponíveis
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| `GET` | `/health` | Verifica se a API está no ar |
-| `POST` | `/orders` | Cria um novo pedido |
-| `GET` | `/orders` | Lista todos os pedidos |
-| `GET` | `/orders/{id}` | Retorna um pedido com seus itens |
-| `DELETE` | `/orders/{id}` | Cancela um pedido |
-| `POST` | `/orders/{id}/items` | Adiciona um item ao pedido |
-| `GET` | `/orders/{id}/items` | Lista os itens de um pedido |
+API REST de micro e-commerce para gestão de pedidos e itens, desenvolvida com **FastAPI** e **SQLAlchemy**, implantada de forma totalmente automatizada na **Magalu Cloud (MGC)** com foco em alta disponibilidade, resiliência e observabilidade completa.
 
 ---
 
-## O que você vai fazer nesta competência
+## Visão Geral da Arquitetura
 
-Ao final da Competência 3, a aplicação deve estar **versionada, conteinerizada e publicada na Magalu Cloud**.
+A solução adota o estilo arquitetural de **monolito em camadas** ($Apresentação \rightarrow Serviço \rightarrow Dados$), containerizada e orquestrada em Kubernetes (K3s em VM MGC), integrada a um banco relacional gerenciado (DBaaS PostgreSQL) e monitorada por Prometheus + Grafana.
 
-- [ ] Publicar a imagem no Container Registry da Magalu Cloud
-- [ ] Criar o manifest Kubernetes (`k8s/app.yaml`)
-- [ ] Fazer o deploy no cluster Kubernetes da Magalu Cloud
-- [ ] Configurar o pipeline de CI/CD no GitHub Actions
+```mermaid
+graph TD
+    Client[Cliente / Browser] -->|HTTP / Port 80| ServiceLB[Klipper ServiceLB / LoadBalancer]
+    
+    subgraph MGC ["Magalu Cloud (MGC)"]
+        subgraph VM ["VM BV2-2-40 (K3s Cluster)"]
+            ServiceLB --> Pod1["App Pod 1 (FastAPI)"]
+            ServiceLB --> Pod2["App Pod 2 (FastAPI)"]
+            
+            Prometheus["kube-prometheus-stack (Prometheus)"] -->|Scrape /metrics 30s| Pod1
+            Prometheus -->|Scrape /metrics 30s| Pod2
+            Grafana["Grafana Dashboard"] -->|Query PromQL| Prometheus
+        end
+        
+        DBaaS[("DBaaS PostgreSQL
+        (move-tech-db)")]
+        Registry["Container Registry
+        (MGC)"]
+    end
 
----
-
-## O Dockerfile
-
-O repositório já inclui um `Dockerfile` pronto. Ele define como a aplicação é empacotada em uma imagem Docker:
-
-```dockerfile
-FROM python:3.11-slim          # Imagem base com Python 3.11
-
-WORKDIR /app                   # Diretório de trabalho dentro do container
-
-RUN pip install poetry==1.8.3  # Instala o gerenciador de dependências
-
-COPY pyproject.toml poetry.lock* ./
-RUN poetry config virtualenvs.create false && \
-    poetry install --without dev --no-root  # Instala apenas as dependências de produção
-
-COPY app/ ./app/               # Copia o código da aplicação
-
-EXPOSE 8000                    # Porta que a aplicação vai escutar
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-O `docker-compose.yml` usa esse Dockerfile para construir e rodar a aplicação localmente. Na nuvem, o pipeline faz o mesmo — constrói a imagem e publica no registry.
-
-> **Referência:** [Dockerfile — Documentação oficial Docker](https://docs.docker.com/reference/dockerfile/)
-
----
-
-## Como rodar localmente
-
-**Pré-requisito:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado (Mac e Windows) ou [Docker Engine](https://docs.docker.com/engine/install/) (Linux).
-
-```bash
-docker compose up --build
-```
-
-Acesse a documentação interativa em: http://localhost:8000/docs
-
----
-
-## Próxima etapa
-
-Ao concluir esta competência, a solução de referência será publicada em:  
-[move-tech-cloud-application-comp-4](https://github.com/move-tech-cloud-computing/move-tech-cloud-application-comp-4)
-
----
-
-> Inspirado no tutorial [Construindo APIs robustas utilizando Python](https://github.com/luizalabs/tutorial-python-brasil) do LuizaLabs.
+    Pod1 -->|TCP 5432| DBaaS
+    Pod2 -->|TCP 5432| DBaaS
+    
+    subgraph CICD ["CI/CD Pipeline"]
+        GHA["GitHub Actions"] -->|Push Image| Registry
+        GHA -->|kubectl apply| VM
+    end
